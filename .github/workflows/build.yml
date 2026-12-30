@@ -31,7 +31,7 @@ jobs:
         run: |
           cmake -S . -B build/cuda -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CUDA_ARCHITECTURES=75 \
+            -DCMAKE_CUDA_ARCHITECTURES=75-real \
             -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
             -DGGML_STATIC=ON \
             -DGGML_NATIVE=OFF \
@@ -48,7 +48,7 @@ jobs:
           cp build/cuda/bin/sensenova-decision-infer out/infer-static
           cmake -S . -B build/cuda -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CUDA_ARCHITECTURES=75 \
+            -DCMAKE_CUDA_ARCHITECTURES=75-real \
             -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
             -DGGML_STATIC=OFF \
             -DGGML_NATIVE=OFF \
