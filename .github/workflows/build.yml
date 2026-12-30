@@ -1,0 +1,59 @@
+name: build-sm75
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    container:
+      image: nvidia/cuda:12.6.3-devel-ubuntu22.04
+    steps:
+      - name: Install tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git wget ca-certificates ninja-build
+          base=https://github.com/Kitware/CMake/releases/download/v3.31.6
+          pkg=cmake-3.31.6-linux-x86_64.tar.gz
+          wget -q "$base/$pkg"
+          tar -xzf "$pkg" -C /opt
+          ln -s /opt/cmake-3.31.6-linux-x86_64/bin/cmake /usr/local/bin/cmake
+          cmake --version
+          /usr/local/cuda/bin/nvcc --version
+
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: |
+          cmake -S . -B build/cuda -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CUDA_ARCHITECTURES=75 \
+            -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
+            -DGGML_STATIC=ON \
+            -DGGML_NATIVE=OFF \
+            -DGGML_CUDA_NCCL=OFF
+
+      - name: Build
+        run: |
+          cmake --build build/cuda --parallel 4 \
+            --target sensenova-decision-infer
+
+      - name: Verify dependencies and glibc target
+        run: |
+          bin=build/cuda/bin/sensenova-decision-infer
+          file "$bin"
+          ldd "$bin" || true
+          echo "--- max GLIBC symbol version ---"
+          objdump -T "$bin" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
+          echo "--- max GLIBCXX symbol version ---"
+          objdump -T "$bin" | grep -oE 'GLIBCXX_[0-9.]+' | sort -Vu | tail -1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sensenova-decision-infer-sm75
+          path: build/cuda/bin/sensenova-decision-infer
+          if-no-files-found: error
