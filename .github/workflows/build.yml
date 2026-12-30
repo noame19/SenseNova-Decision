@@ -42,11 +42,37 @@ jobs:
           cmake --build build/cuda --parallel 4 \
             --target sensenova-decision-infer
 
+      - name: Relink without static CUDA libraries
+        run: |
+          mkdir -p out
+          cp build/cuda/bin/sensenova-decision-infer out/infer-static
+          cmake -S . -B build/cuda -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CUDA_ARCHITECTURES=75 \
+            -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
+            -DGGML_STATIC=OFF \
+            -DGGML_NATIVE=OFF \
+            -DGGML_CUDA_NCCL=OFF
+          cmake --build build/cuda --parallel 4 \
+            --target sensenova-decision-infer
+
+      - name: Strip and report sizes
+        run: |
+          cp build/cuda/bin/sensenova-decision-infer out/infer-dynamic
+          strip --strip-all out/infer-dynamic
+          strip --strip-all out/infer-static
+          ls -l out
+          echo "--- dynamic deps ---"
+          ldd out/infer-dynamic || true
+          echo "--- dynamic top sections ---"
+          size -A out/infer-dynamic | sort -k2 -n | tail -8
+          echo "--- static top sections ---"
+          size -A out/infer-static | sort -k2 -n | tail -8
+
       - name: Verify dependencies and glibc target
         run: |
-          bin=build/cuda/bin/sensenova-decision-infer
+          bin=out/infer-dynamic
           file "$bin"
-          ldd "$bin" || true
           echo "--- max GLIBC symbol version ---"
           objdump -T "$bin" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1
           echo "--- max GLIBCXX symbol version ---"
@@ -55,5 +81,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: sensenova-decision-infer-sm75
-          path: build/cuda/bin/sensenova-decision-infer
+          path: out/infer-dynamic
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sensenova-decision-infer-sm75-static
+          path: out/infer-static
           if-no-files-found: error
